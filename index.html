@@ -13,9 +13,10 @@
     <div class="max-w-4xl mx-auto px-4">
       <div class="flex justify-between items-center py-4">
         <div id="current-mode-label" class="font-bold text-blue-600 text-lg">Scanner Mode</div>
-        <button id="btn-switch-mode" class="text-sm text-gray-600 hover:text-gray-900 font-bold px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition">
-          Go Back
-        </button>
+        <div class="flex space-x-4">
+          <button id="btn-reset-key" class="hidden text-xs text-red-500 font-bold px-3 py-2 bg-red-50 hover:bg-red-100 rounded-lg transition">Reset API Key</button>
+          <button id="btn-switch-mode" class="text-sm text-gray-600 hover:text-gray-900 font-bold px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Go Back</button>
+        </div>
       </div>
     </div>
   </nav>
@@ -92,11 +93,8 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
     import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
-
-    // NEW API KEY FROM 'FINAL' PROJECT
-    const GEMINI_API_KEY = "AQ.Ab8RN6J1gLXDiATR7MtUPX0OqKrR6rSxYKloHOO0Wjx836rRpg";
     
-    // FIREBASE CONFIGURATION
+    // FIREBASE CONFIGURATION (Safe to leave public)
     const firebaseConfig = {
       apiKey: "AIzaSyArgNP01gb5WXNvzICa5R443vU6flEJWeo",
       authDomain: "scanner-c4c5d.firebaseapp.com",
@@ -110,11 +108,12 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
-    const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+    let genAI = null;
 
     const topNav = document.getElementById('top-nav');
     const currentModeLabel = document.getElementById('current-mode-label');
     const btnSwitchMode = document.getElementById('btn-switch-mode');
+    const btnResetKey = document.getElementById('btn-reset-key');
     
     const viewLanding = document.getElementById('view-landing');
     const btnStartScanner = document.getElementById('btn-start-scanner');
@@ -145,6 +144,7 @@
       viewScanner.classList.remove('flex');
       viewDashboard.classList.add('hidden');
       topNav.classList.add('hidden');
+      btnResetKey.classList.add('hidden');
       stopCamera();
 
       if (mode === 'landing') {
@@ -158,7 +158,22 @@
         startCamera();
       } 
       else if (mode === 'dashboard') {
+        // AI KEY SECURITY FIX: Ask for the key securely, save to local browser storage
+        let savedKey = localStorage.getItem('gemini_api_key');
+        if (!savedKey) {
+          savedKey = prompt("SECURITY CHECK:\n\nBecause GitHub is public, Google instantly deletes any API keys placed in your code. \n\nPlease paste a fresh Gemini API Key here. It will be saved securely on this device.");
+          if (savedKey && savedKey.trim() !== "") {
+            localStorage.setItem('gemini_api_key', savedKey.trim());
+          } else {
+            alert("An API key is required to use the dashboard.");
+            switchView('landing');
+            return;
+          }
+        }
+        
+        genAI = new GoogleGenerativeAI(savedKey);
         topNav.classList.remove('hidden');
+        btnResetKey.classList.remove('hidden');
         currentModeLabel.innerText = "🖥️ iPad Display";
         viewDashboard.classList.remove('hidden');
         processLatestData();
@@ -168,6 +183,10 @@
     btnStartScanner.addEventListener('click', () => switchView('scanner'));
     btnStartDashboard.addEventListener('click', () => switchView('dashboard'));
     btnSwitchMode.addEventListener('click', () => switchView('landing'));
+    btnResetKey.addEventListener('click', () => {
+      localStorage.removeItem('gemini_api_key');
+      location.reload();
+    });
 
     async function startCamera() {
       try {
@@ -225,7 +244,7 @@
     });
 
     async function processLatestData() {
-      if (currentMode !== 'dashboard' || !latestData || !latestData.image) return;
+      if (currentMode !== 'dashboard' || !latestData || !latestData.image || !genAI) return;
       if (latestData.timestamp <= lastProcessedTimestamp) return;
       
       lastProcessedTimestamp = latestData.timestamp;
@@ -250,7 +269,7 @@
         
         aiResults.innerHTML = text.replace(/```html|```/g, ''); 
       } catch (error) {
-        aiResults.innerHTML = `<p class="text-red-600 font-bold">Error analyzing image.</p><p class="text-sm text-gray-500">${error.message}</p>`;
+        aiResults.innerHTML = `<p class="text-red-600 font-bold">Error analyzing image.</p><p class="text-sm text-gray-500">${error.message}</p><p class="mt-4 text-xs">If this says 401 Unauthorized, click 'Reset API Key' at the top right and paste a fresh one.</p>`;
       } finally {
         aiLoading.classList.add('hidden');
         aiLoading.classList.remove('flex');
