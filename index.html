@@ -8,7 +8,7 @@
 </head>
 <body class="bg-gray-50 text-gray-900 font-sans antialiased">
 
-  <!-- Top Navigation (Hidden on start) -->
+  <!-- Top Navigation -->
   <nav id="top-nav" class="bg-white shadow-sm sticky top-0 z-50 hidden">
     <div class="max-w-4xl mx-auto px-4">
       <div class="flex justify-between items-center py-4">
@@ -23,7 +23,7 @@
   <!-- Main Content -->
   <main class="max-w-4xl mx-auto px-4 py-8">
     
-    <!-- 1. Landing View (Device Selector) -->
+    <!-- 1. Landing View -->
     <div id="view-landing" class="flex flex-col items-center justify-center min-h-[70vh]">
       <div class="bg-white p-8 md:p-10 rounded-3xl shadow-sm border border-gray-100 max-w-md w-full text-center">
         <h1 class="text-3xl font-extrabold text-gray-900 mb-2">Smart Scanner</h1>
@@ -70,13 +70,11 @@
           <div class="w-full md:w-2/3 flex flex-col">
             <h2 class="text-xs uppercase tracking-widest text-gray-400 font-extrabold mb-4">AI Analysis</h2>
             
-            <!-- Loading State -->
             <div id="ai-loading" class="hidden flex items-center justify-center space-x-3 text-blue-600 font-bold bg-blue-50/50 border border-blue-100 p-8 rounded-2xl h-full">
               <svg class="animate-spin h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
               <span>Analyzing ingredients...</span>
             </div>
             
-            <!-- Results State -->
             <div id="ai-results" class="prose prose-blue prose-lg max-w-none text-gray-700 bg-gray-50 rounded-2xl p-8 h-full border border-gray-100 overflow-y-auto">
               <div class="flex items-center justify-center h-full text-gray-400 italic text-center">
                 Product details and ingredients will automatically appear here once snapped.
@@ -90,14 +88,15 @@
 
   </main>
 
-  <!-- Application Logic -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
     import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
 
-    // API Keys & Config
-    const GEMINI_API_KEY = "AQ.Ab8RN6JB1UJe2H3YccI9AxXvV8I_LS78sxWyYCnHPJYUAbIBlg";
+    // UPDATED ACTIVE GEMINI API KEY
+    const GEMINI_API_KEY = "AQ.Ab8RN6J15SAxDW-XbPQV2aKWugt_1tB1yqIBMDraI7FLPX-bXA";
+    
+    // FULL FIREBASE CONFIGURATION
     const firebaseConfig = {
       apiKey: "AIzaSyArgNP01gb5WXNvzICa5R443vU6flEJWeo",
       authDomain: "scanner-c4c5d.firebaseapp.com",
@@ -109,12 +108,10 @@
       measurementId: "G-0VZWNFSRSV"
     };
 
-    // Initialize Services
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
     const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
-    // DOM Elements
     const topNav = document.getElementById('top-nav');
     const currentModeLabel = document.getElementById('current-mode-label');
     const btnSwitchMode = document.getElementById('btn-switch-mode');
@@ -135,17 +132,14 @@
     const aiResults = document.getElementById('ai-results');
     const aiLoading = document.getElementById('ai-loading');
 
-    // State Variables
     let currentMode = 'landing';
     let currentStream = null;
     let latestData = null;
     let lastProcessedTimestamp = 0;
 
-    // View Routing Logic
     function switchView(mode) {
       currentMode = mode;
       
-      // Hide everything first
       viewLanding.classList.add('hidden');
       viewScanner.classList.add('hidden');
       viewScanner.classList.remove('flex');
@@ -153,7 +147,6 @@
       topNav.classList.add('hidden');
       stopCamera();
 
-      // Show requested view
       if (mode === 'landing') {
         viewLanding.classList.remove('hidden');
       } 
@@ -168,16 +161,14 @@
         topNav.classList.remove('hidden');
         currentModeLabel.innerText = "🖥️ iPad Display";
         viewDashboard.classList.remove('hidden');
-        processLatestData(); // Trigger AI if data arrived while we were on landing screen
+        processLatestData();
       }
     }
 
-    // Button Listeners
     btnStartScanner.addEventListener('click', () => switchView('scanner'));
     btnStartDashboard.addEventListener('click', () => switchView('dashboard'));
     btnSwitchMode.addEventListener('click', () => switchView('landing'));
 
-    // Camera Logic
     async function startCamera() {
       try {
         currentStream = await navigator.mediaDevices.getUserMedia({ 
@@ -186,8 +177,8 @@
         });
         video.srcObject = currentStream;
       } catch (err) {
-        statusText.innerText = "Camera access denied. Please allow camera permissions.";
-        statusText.classList.add("text-red-500");
+        statusText.innerText = "Camera access denied. Please allow permissions.";
+        statusText.className = "mt-6 text-sm font-bold text-red-500 h-6";
       }
     }
 
@@ -197,17 +188,19 @@
       }
     }
 
-    // Capture & Upload Photo (Phone)
     btnSnap.addEventListener('click', async () => {
-      statusText.innerText = "Snapping photo...";
-      statusText.classList.remove("text-red-500");
+      statusText.innerText = "Compressing photo...";
+      statusText.className = "mt-6 text-sm font-bold text-blue-600 h-6";
+      
+      const MAX_WIDTH = 800;
+      const scale = Math.min(1, MAX_WIDTH / video.videoWidth);
+      canvas.width = video.videoWidth * scale;
+      canvas.height = video.videoHeight * scale;
       
       const context = canvas.getContext('2d');
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageDataUrl = canvas.toDataURL('image/jpeg', 0.5);
       
-      const imageDataUrl = canvas.toDataURL('image/jpeg', 0.6);
       statusText.innerText = "Uploading to iPad...";
       
       try {
@@ -215,63 +208,54 @@
           image: imageDataUrl,
           timestamp: Date.now()
         });
-        statusText.innerText = "Sent! Check your iPad display.";
-        statusText.classList.add("text-green-600");
+        statusText.innerText = "✅ Sent! Look at your iPad.";
+        statusText.className = "mt-6 text-sm font-bold text-green-600 h-6";
         setTimeout(() => {
           statusText.innerText = "";
-          statusText.classList.remove("text-green-600");
         }, 4000);
       } catch (e) {
-        statusText.innerText = "Error connecting to Firebase. Check your internet.";
-        statusText.classList.add("text-red-500");
+        statusText.innerText = "❌ Error sending. Check connection.";
+        statusText.className = "mt-6 text-sm font-bold text-red-600 h-6";
       }
     });
 
-    // Receive Photo & Process AI (iPad)
     onValue(ref(db, 'scans/latest'), (snapshot) => {
       latestData = snapshot.val();
       processLatestData();
     });
 
     async function processLatestData() {
-      // Security checks: Only run if we are in Dashboard mode and the photo is new
       if (currentMode !== 'dashboard' || !latestData || !latestData.image) return;
       if (latestData.timestamp <= lastProcessedTimestamp) return;
       
       lastProcessedTimestamp = latestData.timestamp;
       
-      // Update UI with Photo
       dashImg.src = latestData.image;
       dashImg.classList.remove('hidden');
       dashPlaceholder.classList.add('hidden');
       
-      // Prepare Loading UI
       aiResults.classList.add('hidden');
       aiLoading.classList.remove('hidden');
       aiLoading.classList.add('flex');
 
       try {
-        // Send to Gemini AI
         const base64Data = latestData.image.split(',')[1];
         const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-        
         const prompt = "Analyze this product packaging. 1. Identify the brand and product name. 2. List the ingredients you can see or infer. Format your response strictly as HTML using <h3> for the product name and <ul>/<li> for the ingredients list. Do not use markdown blocks.";
         
         const imageParts = [{ inlineData: { data: base64Data, mimeType: "image/jpeg" } }];
         const result = await model.generateContent([prompt, ...imageParts]);
         const text = result.response.text();
         
-        // Show Results
         aiResults.innerHTML = text.replace(/```html|```/g, ''); 
       } catch (error) {
-        aiResults.innerHTML = `<p class="text-red-500 font-bold">Error analyzing image.</p><p class="text-sm text-gray-500">${error.message}</p>`;
+        aiResults.innerHTML = `<p class="text-red-600 font-bold">Error analyzing image.</p><p class="text-sm text-gray-500">${error.message}</p>`;
       } finally {
         aiLoading.classList.add('hidden');
         aiLoading.classList.remove('flex');
         aiResults.classList.remove('hidden');
       }
     }
-
   </script>
 </body>
 </html>
