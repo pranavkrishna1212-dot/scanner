@@ -3,87 +3,309 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smart Ingredient Scanner</title>
+  <title>Ingredient Index</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --grid-color: rgba(0, 0, 0, 0.06);
+      --grid-size: 28px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+      background-size: var(--grid-size) var(--grid-size);
+      color: #0a0a0a;
+      min-height: 100vh;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Minimal crosshair framing overlay for camera */
+    .reticle-corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+    }
+
+    /* Strict monochrome typography for AI output */
+    #ai-results .product-header {
+      padding-bottom: 1.25rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid #e5e5e5;
+    }
+
+    #ai-results .meta-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #737373;
+      margin-bottom: 0.5rem;
+    }
+
+    #ai-results h3 {
+      font-size: 1.375rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #0a0a0a;
+      line-height: 1.25;
+      margin: 0 0 0.375rem 0;
+    }
+
+    #ai-results .product-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: #525252;
+      margin: 0;
+    }
+
+    #ai-results .section {
+      padding-bottom: 1.25rem;
+      margin-bottom: 1.25rem;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    #ai-results .section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    #ai-results .ingredients-full {
+      font-size: 0.9375rem;
+      line-height: 1.7;
+      color: #171717;
+      margin: 0;
+    }
+
+    #ai-results ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+    }
+
+    #ai-results li {
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: #262626;
+      padding-left: 0.875rem;
+      position: relative;
+    }
+
+    #ai-results li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.55rem;
+      width: 4px;
+      height: 4px;
+      background-color: #0a0a0a;
+    }
+
+    #ai-results strong {
+      font-weight: 600;
+      color: #0a0a0a;
+    }
+
+    #ai-results p {
+      font-size: 0.875rem;
+      line-height: 1.6;
+      color: #262626;
+      margin: 0;
+    }
+
+    /* Subtle monochrome loading bar */
+    @keyframes scanline {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(200%); }
+    }
+    .animate-scanline {
+      animation: scanline 1.4s ease-in-out infinite;
+    }
+  </style>
 </head>
-<body class="bg-gray-50 text-gray-900 font-sans antialiased">
+<body class="antialiased selection:bg-black selection:text-white">
 
   <!-- Top Navigation -->
-  <nav id="top-nav" class="bg-white shadow-sm sticky top-0 z-50 hidden">
-    <div class="max-w-4xl mx-auto px-4">
-      <div class="flex justify-between items-center py-4">
-        <div id="current-mode-label" class="font-bold text-blue-600 text-lg">Scanner Mode</div>
-        <div class="flex space-x-4">
-          <button id="btn-reset-key" class="hidden text-xs text-red-500 font-bold px-3 py-2 bg-red-50 hover:bg-red-100 rounded-lg transition">Reset API Key</button>
-          <button id="btn-switch-mode" class="text-sm text-gray-600 hover:text-gray-900 font-bold px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Go Back</button>
-        </div>
+  <nav id="top-nav" class="bg-white/90 backdrop-blur-sm border-b border-black/15 sticky top-0 z-40 hidden">
+    <div class="max-w-5xl mx-auto px-5 h-14 flex justify-between items-center">
+      <div class="flex items-center gap-3">
+        <span class="w-2 h-2 bg-black inline-block"></span>
+        <span id="current-mode-label" class="font-mono-tech text-xs font-semibold uppercase tracking-[0.14em] text-black">CAPTURE</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-reset-key" class="hidden font-mono-tech text-[11px] uppercase tracking-wider px-3 py-1.5 border border-black/20 text-neutral-600 hover:border-black hover:text-black transition bg-white">
+          API Key
+        </button>
+        <button id="btn-switch-mode" class="font-mono-tech text-[11px] uppercase tracking-wider px-3 py-1.5 border border-black text-black hover:bg-black hover:text-white transition bg-white">
+          Back
+        </button>
       </div>
     </div>
   </nav>
 
+  <!-- API Key Modal -->
+  <div id="key-modal" class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div class="bg-white border border-black w-full max-w-md p-6 md:p-8 shadow-2xl">
+      <div class="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-neutral-500 mb-2">Authentication</div>
+      <h2 class="text-xl font-bold tracking-tight text-black mb-2">Gemini API Key</h2>
+      <p class="text-xs text-neutral-600 leading-relaxed mb-6">
+        Stored locally in this browser only. Never uploaded to the repository.
+      </p>
+      <input
+        id="input-api-key"
+        type="password"
+        placeholder="Paste API key..."
+        autocomplete="off"
+        class="w-full border border-black/30 focus:border-black focus:outline-none px-3.5 py-3 text-sm font-mono-tech mb-4 bg-neutral-50"
+      />
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-key" class="font-mono-tech text-xs uppercase tracking-wider px-4 py-2.5 border border-black/20 text-neutral-600 hover:border-black hover:text-black transition">
+          Cancel
+        </button>
+        <button id="btn-save-key" class="font-mono-tech text-xs uppercase tracking-wider px-5 py-2.5 bg-black text-white hover:bg-neutral-800 transition">
+          Save Key
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Content -->
-  <main class="max-w-4xl mx-auto px-4 py-8">
-    
+  <main class="max-w-5xl mx-auto px-5 py-8 md:py-12">
+
     <!-- 1. Landing View -->
-    <div id="view-landing" class="flex flex-col items-center justify-center min-h-[70vh]">
-      <div class="bg-white p-8 md:p-10 rounded-3xl shadow-sm border border-gray-100 max-w-md w-full text-center">
-        <h1 class="text-3xl font-extrabold text-gray-900 mb-2">Smart Scanner</h1>
-        <p class="text-gray-500 mb-8">Select how you want to use this device.</p>
-        
-        <div class="flex flex-col space-y-4">
-          <button id="btn-start-scanner" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-6 rounded-2xl shadow-md transform transition active:scale-95 text-lg">
-            📱 Use as Camera (Phone)
+    <div id="view-landing" class="flex flex-col items-center justify-center min-h-[78vh]">
+      <div class="bg-white border border-black w-full max-w-md p-8 md:p-10">
+        <div class="flex items-center justify-between border-b border-black/10 pb-5 mb-8">
+          <div>
+            <div class="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-neutral-500 mb-1">System</div>
+            <h1 class="text-2xl font-bold tracking-tight text-black">Ingredient Index</h1>
+          </div>
+          <div class="w-8 h-8 border border-black flex items-center justify-center font-mono-tech text-xs font-semibold">
+            01
+          </div>
+        </div>
+
+        <p class="text-xs font-mono-tech uppercase tracking-[0.12em] text-neutral-500 mb-4">Select Mode</p>
+
+        <div class="flex flex-col gap-3">
+          <button id="btn-start-scanner" class="group w-full bg-black text-white hover:bg-neutral-800 transition p-5 text-left flex items-center justify-between border border-black">
+            <div>
+              <div class="font-mono-tech text-sm font-semibold uppercase tracking-[0.1em]">Capture</div>
+              <div class="text-xs text-neutral-400 mt-1">Optical camera input</div>
+            </div>
+            <span class="font-mono-tech text-sm group-hover:translate-x-1 transition-transform">&rarr;</span>
           </button>
-          <button id="btn-start-dashboard" class="bg-white hover:bg-gray-50 text-gray-800 border-2 border-gray-200 font-bold py-5 px-6 rounded-2xl shadow-sm transform transition active:scale-95 text-lg">
-            🖥️ Use as Display (iPad)
+
+          <button id="btn-start-dashboard" class="group w-full bg-white text-black hover:bg-neutral-50 transition p-5 text-left flex items-center justify-between border border-black">
+            <div>
+              <div class="font-mono-tech text-sm font-semibold uppercase tracking-[0.1em]">Display</div>
+              <div class="text-xs text-neutral-500 mt-1">Live formulation analysis</div>
+            </div>
+            <span class="font-mono-tech text-sm group-hover:translate-x-1 transition-transform">&rarr;</span>
           </button>
         </div>
       </div>
     </div>
 
-    <!-- 2. Scanner View -->
+    <!-- 2. Capture View -->
     <div id="view-scanner" class="hidden flex-col items-center max-w-md mx-auto">
-      <div class="w-full bg-black rounded-3xl overflow-hidden shadow-xl relative aspect-[3/4] border-4 border-gray-200">
-        <video id="video" autoplay playsinline class="w-full h-full object-cover"></video>
+      <div class="w-full bg-white border border-black p-3">
+        <div class="w-full bg-black relative aspect-[3/4] overflow-hidden">
+          <video id="video" autoplay playsinline class="w-full h-full object-cover"></video>
+          <!-- Minimal alignment reticles -->
+          <div class="reticle-corner top-4 left-4 border-t-2 border-l-2"></div>
+          <div class="reticle-corner top-4 right-4 border-t-2 border-r-2"></div>
+          <div class="reticle-corner bottom-4 left-4 border-b-2 border-l-2"></div>
+          <div class="reticle-corner bottom-4 right-4 border-b-2 border-r-2"></div>
+        </div>
+
+        <div class="pt-3 flex items-center justify-between">
+          <span class="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-neutral-500">Frame label or packaging</span>
+          <span class="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-neutral-400">HD</span>
+        </div>
       </div>
-      <button id="btn-snap" class="mt-8 bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-5 px-12 rounded-full shadow-lg transform transition active:scale-95 text-xl w-full">
-        Snap & Send to iPad
+
+      <button id="btn-snap" class="mt-5 w-full bg-black hover:bg-neutral-800 disabled:bg-neutral-400 text-white font-mono-tech text-xs font-semibold uppercase tracking-[0.18em] py-4 px-8 transition active:scale-[0.99] border border-black">
+        Capture &amp; Analyze
       </button>
-      <p id="scanner-status" class="mt-6 text-sm font-bold text-gray-500 h-6"></p>
+
+      <p id="scanner-status" class="mt-4 font-mono-tech text-xs uppercase tracking-wider text-neutral-600 h-5 text-center"></p>
       <canvas id="canvas" class="hidden"></canvas>
     </div>
 
-    <!-- 3. Dashboard View -->
+    <!-- 3. Display View -->
     <div id="view-dashboard" class="hidden">
-      <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 md:p-10">
-        <div class="flex flex-col md:flex-row gap-10">
-          
-          <!-- Image Display -->
-          <div class="w-full md:w-1/3 flex flex-col items-center">
-            <h2 class="text-xs uppercase tracking-widest text-gray-400 font-extrabold mb-4">Latest Scan</h2>
-            <div class="w-full rounded-2xl overflow-hidden border-4 border-gray-100 shadow-inner bg-gray-50 aspect-[3/4] flex items-center justify-center relative">
-              <img id="dashboard-img" class="w-full h-full object-cover hidden absolute inset-0 z-10" />
-              <span id="dashboard-placeholder" class="text-gray-400 text-sm text-center px-6 font-medium">Waiting for photo from phone...</span>
-            </div>
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+
+        <!-- Captured Frame -->
+        <div class="md:col-span-4 bg-white border border-black p-5">
+          <div class="flex items-center justify-between border-b border-black/10 pb-3 mb-4">
+            <h2 class="font-mono-tech text-[11px] uppercase tracking-[0.14em] font-semibold text-black">Captured Frame</h2>
+            <span id="scan-timestamp" class="font-mono-tech text-[10px] text-neutral-400">--:--</span>
           </div>
 
-          <!-- Ingredients Display -->
-          <div class="w-full md:w-2/3 flex flex-col">
-            <h2 class="text-xs uppercase tracking-widest text-gray-400 font-extrabold mb-4">AI Analysis</h2>
-            
-            <div id="ai-loading" class="hidden flex items-center justify-center space-x-3 text-blue-600 font-bold bg-blue-50/50 border border-blue-100 p-8 rounded-2xl h-full">
-              <svg class="animate-spin h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-              <span>Analyzing ingredients...</span>
-            </div>
-            
-            <div id="ai-results" class="prose prose-blue prose-lg max-w-none text-gray-700 bg-gray-50 rounded-2xl p-8 h-full border border-gray-100 overflow-y-auto">
-              <div class="flex items-center justify-center h-full text-gray-400 italic text-center">
-                Product details and ingredients will automatically appear here once snapped.
-              </div>
-            </div>
+          <div class="w-full border border-black/15 bg-neutral-50 aspect-[3/4] flex items-center justify-center relative overflow-hidden">
+            <img id="dashboard-img" class="w-full h-full object-cover hidden absolute inset-0 z-10" alt="Captured product" />
+            <span id="dashboard-placeholder" class="font-mono-tech text-[11px] uppercase tracking-wider text-neutral-400 text-center px-6">
+              Awaiting capture
+            </span>
           </div>
 
+          <button id="btn-reanalyze" class="hidden mt-4 w-full font-mono-tech text-[11px] uppercase tracking-[0.14em] py-2.5 border border-black/25 text-neutral-700 hover:border-black hover:text-black transition bg-white">
+            Re-analyze Frame
+          </button>
         </div>
+
+        <!-- Formulation Analysis -->
+        <div class="md:col-span-8 bg-white border border-black p-6 md:p-8 min-h-[480px] flex flex-col">
+          <div class="flex items-center justify-between border-b border-black/10 pb-3 mb-6">
+            <h2 class="font-mono-tech text-[11px] uppercase tracking-[0.14em] font-semibold text-black">Formulation Analysis</h2>
+            <span id="research-badge" class="hidden font-mono-tech text-[10px] uppercase tracking-[0.12em] px-2 py-0.5 border border-black text-black">
+              Verified
+            </span>
+          </div>
+
+          <!-- Loading State -->
+          <div id="ai-loading" class="hidden flex-1 flex-col items-center justify-center py-16">
+            <div class="w-48 h-[2px] bg-neutral-200 overflow-hidden mb-5">
+              <div class="w-1/2 h-full bg-black animate-scanline"></div>
+            </div>
+            <div class="font-mono-tech text-xs uppercase tracking-[0.16em] text-black mb-1">Researching Formulation</div>
+            <div class="font-mono-tech text-[11px] text-neutral-500">Extracting label &amp; verifying full ingredient list...</div>
+          </div>
+
+          <!-- Results State -->
+          <div id="ai-results" class="flex-1 flex flex-col">
+            <div class="flex-1 flex items-center justify-center py-16">
+              <p class="font-mono-tech text-xs uppercase tracking-[0.14em] text-neutral-400 text-center">
+                No active scan
+              </p>
+            </div>
+          </div>
+
+          <!-- Grounding Sources -->
+          <div id="ai-sources" class="hidden mt-6 pt-4 border-t border-black/10">
+            <div class="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-neutral-500 mb-2">Research Sources</div>
+            <div id="ai-sources-list" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
       </div>
     </div>
 
@@ -93,8 +315,8 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
     import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
-    
-    // FIREBASE CONFIGURATION (Safe to leave public)
+
+    // FIREBASE CONFIGURATION
     const firebaseConfig = {
       apiKey: "AIzaSyArgNP01gb5WXNvzICa5R443vU6flEJWeo",
       authDomain: "scanner-c4c5d.firebaseapp.com",
@@ -110,11 +332,17 @@
     const db = getDatabase(app);
     let genAI = null;
 
+    // DOM Elements
     const topNav = document.getElementById('top-nav');
     const currentModeLabel = document.getElementById('current-mode-label');
     const btnSwitchMode = document.getElementById('btn-switch-mode');
     const btnResetKey = document.getElementById('btn-reset-key');
-    
+
+    const keyModal = document.getElementById('key-modal');
+    const inputApiKey = document.getElementById('input-api-key');
+    const btnSaveKey = document.getElementById('btn-save-key');
+    const btnCancelKey = document.getElementById('btn-cancel-key');
+
     const viewLanding = document.getElementById('view-landing');
     const btnStartScanner = document.getElementById('btn-start-scanner');
     const btnStartDashboard = document.getElementById('btn-start-dashboard');
@@ -128,17 +356,64 @@
     const viewDashboard = document.getElementById('view-dashboard');
     const dashImg = document.getElementById('dashboard-img');
     const dashPlaceholder = document.getElementById('dashboard-placeholder');
+    const scanTimestamp = document.getElementById('scan-timestamp');
+    const btnReanalyze = document.getElementById('btn-reanalyze');
+    const researchBadge = document.getElementById('research-badge');
     const aiResults = document.getElementById('ai-results');
     const aiLoading = document.getElementById('ai-loading');
+    const aiSources = document.getElementById('ai-sources');
+    const aiSourcesList = document.getElementById('ai-sources-list');
 
     let currentMode = 'landing';
     let currentStream = null;
     let latestData = null;
     let lastProcessedTimestamp = 0;
+    let pendingDashboardAfterKey = false;
+
+    function openKeyModal(requireForDashboard = false) {
+      pendingDashboardAfterKey = requireForDashboard;
+      inputApiKey.value = localStorage.getItem('gemini_api_key') || '';
+      keyModal.classList.remove('hidden');
+      keyModal.classList.add('flex');
+      setTimeout(() => inputApiKey.focus(), 50);
+    }
+
+    function closeKeyModal() {
+      keyModal.classList.add('hidden');
+      keyModal.classList.remove('flex');
+      pendingDashboardAfterKey = false;
+    }
+
+    btnSaveKey.addEventListener('click', () => {
+      const key = inputApiKey.value.trim();
+      if (!key) return;
+      localStorage.setItem('gemini_api_key', key);
+      genAI = new GoogleGenerativeAI(key);
+      const shouldEnterDashboard = pendingDashboardAfterKey;
+      closeKeyModal();
+      if (shouldEnterDashboard) {
+        switchView('dashboard');
+      } else if (currentMode === 'dashboard' && latestData?.image) {
+        lastProcessedTimestamp = 0;
+        processLatestData(true);
+      }
+    });
+
+    inputApiKey.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') btnSaveKey.click();
+    });
+
+    btnCancelKey.addEventListener('click', () => {
+      const wasRequired = pendingDashboardAfterKey;
+      closeKeyModal();
+      if (wasRequired && !localStorage.getItem('gemini_api_key')) {
+        switchView('landing');
+      }
+    });
 
     function switchView(mode) {
       currentMode = mode;
-      
+
       viewLanding.classList.add('hidden');
       viewScanner.classList.add('hidden');
       viewScanner.classList.remove('flex');
@@ -149,32 +424,25 @@
 
       if (mode === 'landing') {
         viewLanding.classList.remove('hidden');
-      } 
+      }
       else if (mode === 'scanner') {
         topNav.classList.remove('hidden');
-        currentModeLabel.innerText = "📱 Phone Camera";
+        currentModeLabel.innerText = "CAPTURE";
         viewScanner.classList.remove('hidden');
         viewScanner.classList.add('flex');
         startCamera();
-      } 
+      }
       else if (mode === 'dashboard') {
-        // AI KEY SECURITY FIX: Ask for the key securely, save to local browser storage
-        let savedKey = localStorage.getItem('gemini_api_key');
+        const savedKey = localStorage.getItem('gemini_api_key');
         if (!savedKey) {
-          savedKey = prompt("SECURITY CHECK:\n\nBecause GitHub is public, Google instantly deletes any API keys placed in your code. \n\nPlease paste a fresh Gemini API Key here. It will be saved securely on this device.");
-          if (savedKey && savedKey.trim() !== "") {
-            localStorage.setItem('gemini_api_key', savedKey.trim());
-          } else {
-            alert("An API key is required to use the dashboard.");
-            switchView('landing');
-            return;
-          }
+          openKeyModal(true);
+          return;
         }
-        
+
         genAI = new GoogleGenerativeAI(savedKey);
         topNav.classList.remove('hidden');
         btnResetKey.classList.remove('hidden');
-        currentModeLabel.innerText = "🖥️ iPad Display";
+        currentModeLabel.innerText = "DISPLAY";
         viewDashboard.classList.remove('hidden');
         processLatestData();
       }
@@ -183,58 +451,69 @@
     btnStartScanner.addEventListener('click', () => switchView('scanner'));
     btnStartDashboard.addEventListener('click', () => switchView('dashboard'));
     btnSwitchMode.addEventListener('click', () => switchView('landing'));
-    btnResetKey.addEventListener('click', () => {
-      localStorage.removeItem('gemini_api_key');
-      location.reload();
+    btnResetKey.addEventListener('click', () => openKeyModal(false));
+    btnReanalyze.addEventListener('click', () => {
+      if (latestData?.image) processLatestData(true);
     });
 
     async function startCamera() {
+      statusText.innerText = "";
       try {
-        currentStream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: "environment" }, 
-          audio: false 
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
         });
         video.srcObject = currentStream;
       } catch (err) {
-        statusText.innerText = "Camera access denied. Please allow permissions.";
-        statusText.className = "mt-6 text-sm font-bold text-red-500 h-6";
+        statusText.innerText = "Camera permission denied";
       }
     }
 
     function stopCamera() {
       if (currentStream) {
         currentStream.getTracks().forEach(track => track.stop());
+        currentStream = null;
       }
     }
 
     btnSnap.addEventListener('click', async () => {
-      statusText.innerText = "Compressing photo...";
-      statusText.className = "mt-6 text-sm font-bold text-blue-600 h-6";
-      
-      const MAX_WIDTH = 800;
+      if (!video.videoWidth || !video.videoHeight) {
+        statusText.innerText = "Camera initializing...";
+        return;
+      }
+
+      btnSnap.disabled = true;
+      statusText.innerText = "Capturing frame...";
+
+      // High-resolution capture so fine ingredient print & barcodes remain legible
+      const MAX_WIDTH = 1600;
       const scale = Math.min(1, MAX_WIDTH / video.videoWidth);
-      canvas.width = video.videoWidth * scale;
-      canvas.height = video.videoHeight * scale;
-      
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+
       const context = canvas.getContext('2d');
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageDataUrl = canvas.toDataURL('image/jpeg', 0.5);
-      
-      statusText.innerText = "Uploading to iPad...";
-      
+      const imageDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+      statusText.innerText = "Transmitting...";
+
       try {
         await set(ref(db, 'scans/latest'), {
           image: imageDataUrl,
           timestamp: Date.now()
         });
-        statusText.innerText = "✅ Sent! Look at your iPad.";
-        statusText.className = "mt-6 text-sm font-bold text-green-600 h-6";
+        statusText.innerText = "Transmitted";
         setTimeout(() => {
           statusText.innerText = "";
-        }, 4000);
+        }, 3000);
       } catch (e) {
-        statusText.innerText = "❌ Error sending. Check connection.";
-        statusText.className = "mt-6 text-sm font-bold text-red-600 h-6";
+        statusText.innerText = "Transmission failed — check network";
+      } finally {
+        btnSnap.disabled = false;
       }
     });
 
@@ -243,33 +522,119 @@
       processLatestData();
     });
 
-    async function processLatestData() {
+    function formatTime(ts) {
+      if (!ts) return "--:--";
+      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    async function processLatestData(force = false) {
       if (currentMode !== 'dashboard' || !latestData || !latestData.image || !genAI) return;
-      if (latestData.timestamp <= lastProcessedTimestamp) return;
-      
+      if (!force && latestData.timestamp <= lastProcessedTimestamp) return;
+
       lastProcessedTimestamp = latestData.timestamp;
-      
+
       dashImg.src = latestData.image;
       dashImg.classList.remove('hidden');
       dashPlaceholder.classList.add('hidden');
-      
+      btnReanalyze.classList.remove('hidden');
+      scanTimestamp.innerText = formatTime(latestData.timestamp);
+
       aiResults.classList.add('hidden');
+      aiSources.classList.add('hidden');
+      researchBadge.classList.add('hidden');
       aiLoading.classList.remove('hidden');
       aiLoading.classList.add('flex');
 
+      const prompt = `You are a food science and product formulation analyst. Analyze the provided product image thoroughly and return the COMPLETE, ACCURATE ingredient list — never summarize or list only generic base ingredients.
+
+Instructions:
+1. Identify the exact brand, full product name, specific variant/flavor, and regional market if visible. Read any barcode or batch text if visible.
+2. Ingredient Retrieval:
+   - If the ingredient panel is visible in the photo, transcribe EVERY ingredient verbatim in exact descending order, including all parenthetical sub-ingredients, emulsifiers, stabilizers, acidity regulators, flavorings, colors, preservatives, and INS/E-numbers.
+   - If only the front of the package, brand/variant, or partial text is visible, use web search to retrieve the EXACT official manufacturer ingredient declaration for this specific product and variant. Do NOT fabricate or stop at generic base ingredients.
+   - If regional formulations vary, state the region/version of the formulation retrieved.
+3. Return ONLY clean semantic HTML (no markdown code fences, no <html> or <body> tags, no inline CSS). Use this exact structure:
+
+<div class="product-header">
+  <div class="meta-label">Product</div>
+  <h3>[Brand — Exact Full Product Name & Variant]</h3>
+  <p class="product-meta">[Category] · [Region/Variant if known] · [Method: Label Transcription / Web-Verified Formulation]</p>
+</div>
+
+<div class="section">
+  <div class="meta-label">Complete Ingredients</div>
+  <p class="ingredients-full">[Exact full comma-separated ingredient list in descending order, preserving all parenthetical sub-ingredients and INS/E-codes]</p>
+</div>
+
+<div class="section">
+  <div class="meta-label">Additives & Functional Compounds</div>
+  <ul>
+    <li><strong>[Exact additive / INS or E-code]</strong> — [Concise role, e.g., emulsifier, preservative, acidity regulator, sweetener, colorant]</li>
+  </ul>
+</div>
+
+<div class="section">
+  <div class="meta-label">Allergens & Formulation Notes</div>
+  <p>[Explicit allergen declaration: Contains / May contain, plus any notable formulation flags.]</p>
+</div>`;
+
       try {
         const base64Data = latestData.image.split(',')[1];
-        
-        const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite" });
-        const prompt = "Analyze this product packaging. 1. Identify the brand and product name. 2. List the ingredients you can see or infer. Format your response strictly as HTML using <h3> for the product name and <ul>/<li> for the ingredients list. Do not use markdown blocks.";
-        
         const imageParts = [{ inlineData: { data: base64Data, mimeType: "image/jpeg" } }];
-        const result = await model.generateContent([prompt, ...imageParts]);
-        const text = result.response.text();
-        
-        aiResults.innerHTML = text.replace(/```html|```/g, ''); 
+
+        let result;
+        let usedWebSearch = false;
+
+        try {
+          const searchModel = genAI.getGenerativeModel({
+            model: "gemini-3.5-flash-lite",
+            tools: [{ googleSearch: {} }]
+          });
+          result = await searchModel.generateContent([prompt, ...imageParts]);
+          usedWebSearch = true;
+        } catch (searchErr) {
+          const msg = (searchErr && searchErr.message) || "";
+          if (msg.includes("401") || msg.includes("403") || msg.includes("API key") || msg.includes("429")) {
+            throw searchErr;
+          }
+          const fallbackModel = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite" });
+          result = await fallbackModel.generateContent([prompt, ...imageParts]);
+        }
+
+        const rawText = result.response.text();
+        const cleanedHtml = rawText.replace(/```html|```/gi, '').trim();
+        aiResults.innerHTML = cleanedHtml;
+
+        // Display grounding metadata sources if available
+        const chunks = result.response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+        const uniqueSources = [];
+        const seen = new Set();
+        for (const chunk of chunks) {
+          if (chunk.web?.uri && !seen.has(chunk.web.uri)) {
+            seen.add(chunk.web.uri);
+            uniqueSources.push({ title: chunk.web.title || chunk.web.uri, uri: chunk.web.uri });
+          }
+        }
+
+        researchBadge.innerText = (usedWebSearch && uniqueSources.length > 0) ? "WEB-VERIFIED" : "ANALYZED";
+        researchBadge.classList.remove('hidden');
+
+        if (uniqueSources.length > 0) {
+          aiSourcesList.innerHTML = uniqueSources.slice(0, 4).map(src => {
+            const safeTitle = src.title.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            return `<a href="${src.uri}" target="_blank" rel="noopener noreferrer" class="font-mono-tech text-[11px] px-2.5 py-1 border border-black/20 hover:border-black text-neutral-700 hover:text-black transition truncate max-w-[220px]">${safeTitle}</a>`;
+          }).join('');
+          aiSources.classList.remove('hidden');
+        }
       } catch (error) {
-        aiResults.innerHTML = `<p class="text-red-600 font-bold">Error analyzing image.</p><p class="text-sm text-gray-500">${error.message}</p><p class="mt-4 text-xs">If this says 401 Unauthorized, click 'Reset API Key' at the top right and paste a fresh one.</p>`;
+        aiResults.innerHTML = `
+          <div class="section">
+            <div class="meta-label">Error</div>
+            <p class="font-semibold text-black mb-2">Analysis could not be completed.</p>
+            <p class="font-mono-tech text-xs text-neutral-600 break-words">${error.message}</p>
+            <p class="font-mono-tech text-[11px] text-neutral-500 mt-4">If this is an authorization error, click API KEY above to enter a valid key.</p>
+          </div>
+        `;
       } finally {
         aiLoading.classList.add('hidden');
         aiLoading.classList.remove('flex');
