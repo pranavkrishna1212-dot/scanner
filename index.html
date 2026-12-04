@@ -93,10 +93,10 @@
     import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
     import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
 
-    // UPDATED ACTIVE GEMINI API KEY
-    const GEMINI_API_KEY = "AQ.Ab8RN6J15SAxDW-XbPQV2aKWugt_1tB1yqIBMDraI7FLPX-bXA";
+    // NEW API KEY FROM 'FINAL' PROJECT
+    const GEMINI_API_KEY = "AQ.Ab8RN6J1gLXDiATR7MtUPX0OqKrR6rSxYKloHOO0Wjx836rRpg";
     
-    // FULL FIREBASE CONFIGURATION
+    // FIREBASE CONFIGURATION
     const firebaseConfig = {
       apiKey: "AIzaSyArgNP01gb5WXNvzICa5R443vU6flEJWeo",
       authDomain: "scanner-c4c5d.firebaseapp.com",
@@ -240,6 +240,7 @@
 
       try {
         const base64Data = latestData.image.split(',')[1];
+        
         const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite" });
         const prompt = "Analyze this product packaging. 1. Identify the brand and product name. 2. List the ingredients you can see or infer. Format your response strictly as HTML using <h3> for the product name and <ul>/<li> for the ingredients list. Do not use markdown blocks.";
         
