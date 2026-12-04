@@ -1,404 +1,277 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Scanner & Dashboard</title>
-    <!-- Tailwind CSS for styling -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- FontAwesome for Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body { font-family: 'Inter', sans-serif; }
-        .hidden { display: none !important; }
-        .pulse-anim { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Ingredient Scanner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-50 min-h-screen flex flex-col">
+<body class="bg-gray-50 text-gray-900 font-sans antialiased">
 
-    <!-- Navigation -->
-    <nav class="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16">
-                <div class="flex items-center space-x-2">
-                    <i class="fa-solid fa-wand-magic-sparkles text-purple-600 text-xl"></i>
-                    <span class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-blue-500">
-                        ClearList
-                    </span>
-                </div>
-                <div class="flex space-x-2 items-center">
-                    <button id="btn-scanner" onclick="switchView('scanner')" class="flex items-center px-3 py-2 rounded-md text-sm font-medium bg-purple-100 text-purple-700 transition-colors">
-                        <i class="fa-solid fa-camera mr-2"></i> Scanner
-                    </button>
-                    <button id="btn-dashboard" onclick="switchView('dashboard')" class="flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-100 transition-colors">
-                        <i class="fa-solid fa-chart-line mr-2"></i> Dashboard
-                    </button>
-                </div>
-            </div>
+  <!-- Top Navigation (Hidden on start) -->
+  <nav id="top-nav" class="bg-white shadow-sm sticky top-0 z-50 hidden">
+    <div class="max-w-4xl mx-auto px-4">
+      <div class="flex justify-between items-center py-4">
+        <div id="current-mode-label" class="font-bold text-blue-600 text-lg">Scanner Mode</div>
+        <button id="btn-switch-mode" class="text-sm text-gray-600 hover:text-gray-900 font-bold px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition">
+          Go Back
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="max-w-4xl mx-auto px-4 py-8">
+    
+    <!-- 1. Landing View (Device Selector) -->
+    <div id="view-landing" class="flex flex-col items-center justify-center min-h-[70vh]">
+      <div class="bg-white p-8 md:p-10 rounded-3xl shadow-sm border border-gray-100 max-w-md w-full text-center">
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-2">Smart Scanner</h1>
+        <p class="text-gray-500 mb-8">Select how you want to use this device.</p>
+        
+        <div class="flex flex-col space-y-4">
+          <button id="btn-start-scanner" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-5 px-6 rounded-2xl shadow-md transform transition active:scale-95 text-lg">
+            📱 Use as Camera (Phone)
+          </button>
+          <button id="btn-start-dashboard" class="bg-white hover:bg-gray-50 text-gray-800 border-2 border-gray-200 font-bold py-5 px-6 rounded-2xl shadow-sm transform transition active:scale-95 text-lg">
+            🖥️ Use as Display (iPad)
+          </button>
         </div>
-    </nav>
-
-    <!-- Scanner View -->
-    <div id="view-scanner" class="flex-grow flex flex-col items-center justify-center p-6">
-        <div class="max-w-md w-full bg-white rounded-3xl shadow-xl overflow-hidden p-8 text-center space-y-8">
-            <div>
-                <h2 class="text-3xl font-bold text-gray-900 mb-2">Scan Product</h2>
-                <p class="text-gray-500">Point your camera at the front label of any skincare or food product.</p>
-            </div>
-
-            <!-- Hidden File Input for Camera -->
-            <input type="file" accept="image/*" capture="environment" id="camera-input" class="hidden">
-
-            <div class="flex justify-center">
-                <button id="scan-trigger" onclick="document.getElementById('camera-input').click()" class="group relative flex flex-col items-center justify-center w-48 h-48 rounded-full border-4 border-purple-500 bg-white hover:bg-purple-50 hover:scale-105 shadow-[0_0_40px_rgba(168,85,247,0.4)] transition-all duration-300">
-                    <i id="scan-icon" class="fa-solid fa-qrcode text-5xl text-purple-600 mb-3 group-hover:scale-110 transition-transform"></i>
-                    <span id="scan-text" class="font-bold text-lg text-purple-600">Tap to Scan</span>
-                </button>
-            </div>
-            
-            <div id="scanner-error" class="hidden p-4 bg-red-50 text-red-700 rounded-xl text-sm text-left border border-red-200">
-                <i class="fa-solid fa-triangle-exclamation mr-2"></i><span id="scanner-error-msg"></span>
-            </div>
-        </div>
+      </div>
     </div>
 
-    <!-- Dashboard View -->
-    <div id="view-dashboard" class="hidden flex-grow bg-gray-100 p-4 sm:p-8 lg:p-12">
-        
-        <!-- Waiting State -->
-        <div id="dash-waiting" class="flex flex-col items-center justify-center h-full min-h-[60vh]">
-            <i class="fa-solid fa-satellite-dish text-6xl text-gray-300 mb-6 pulse-anim"></i>
-            <h2 class="text-2xl font-semibold text-gray-400">Waiting for next scan...</h2>
-            <p class="mt-2 text-center max-w-md text-gray-500">
-                Open this app on your phone, switch to Scanner mode, and snap a picture. The dashboard will automatically analyze it.
-            </p>
-        </div>
-
-        <!-- Analyzing State -->
-        <div id="dash-analyzing" class="hidden flex flex-col items-center justify-center h-full min-h-[60vh]">
-            <i class="fa-solid fa-circle-notch fa-spin text-6xl text-purple-500 mb-6"></i>
-            <h2 class="text-2xl font-semibold text-gray-800">AI is analyzing the product...</h2>
-            <p class="mt-2 text-center text-gray-500">Reading labels and extracting ingredients.</p>
-        </div>
-
-        <!-- Results State -->
-        <div id="dash-results" class="hidden max-w-6xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col lg:flex-row">
-            <!-- Left: Image -->
-            <div class="lg:w-2/5 bg-gray-900 relative">
-                <img id="result-image" src="" alt="Product" class="w-full h-64 lg:h-full object-cover opacity-90">
-                <div class="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/40 to-transparent"></div>
-                <div class="absolute bottom-0 left-0 p-8 w-full">
-                    <span class="inline-block px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-white text-xs font-semibold tracking-wide uppercase mb-3 border border-white/30">Latest Scan</span>
-                    <h2 id="result-name" class="text-3xl lg:text-4xl font-extrabold text-white leading-tight drop-shadow-md">Product Name</h2>
-                </div>
-            </div>
-
-            <!-- Right: Data -->
-            <div class="lg:w-3/5 p-8 lg:p-12 overflow-y-auto max-h-[100vh] lg:max-h-[calc(100vh-8rem)]">
-                
-                <div class="mb-8">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-2 flex items-center">
-                        <i class="fa-solid fa-circle-info text-blue-500 mr-2"></i> Overview
-                    </h3>
-                    <p id="result-summary" class="text-gray-600 leading-relaxed text-lg bg-blue-50 p-4 rounded-2xl border border-blue-100">
-                        Description goes here.
-                    </p>
-                </div>
-
-                <div id="result-warning" class="hidden mb-8 p-4 bg-orange-50 border border-orange-200 rounded-2xl flex items-start">
-                    <i class="fa-solid fa-triangle-exclamation text-orange-500 text-xl mr-3 mt-1"></i>
-                    <div>
-                        <h4 class="font-semibold text-orange-800">Note of Caution</h4>
-                        <p class="text-sm text-orange-700 mt-1">This product may contain common allergens, harsh active ingredients, or fragrances. Review ingredients carefully.</p>
-                    </div>
-                </div>
-
-                <div>
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                        <i class="fa-solid fa-flask text-purple-500 mr-2"></i> Ingredient Breakdown
-                        <span id="result-count" class="ml-3 bg-gray-100 text-gray-600 py-0.5 px-2 rounded-full text-xs font-bold">0 items</span>
-                    </h3>
-                    
-                    <div id="result-ingredients" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <!-- Ingredients injected here -->
-                    </div>
-                </div>
-            </div>
-        </div>
-
+    <!-- 2. Scanner View -->
+    <div id="view-scanner" class="hidden flex-col items-center max-w-md mx-auto">
+      <div class="w-full bg-black rounded-3xl overflow-hidden shadow-xl relative aspect-[3/4] border-4 border-gray-200">
+        <video id="video" autoplay playsinline class="w-full h-full object-cover"></video>
+      </div>
+      <button id="btn-snap" class="mt-8 bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-5 px-12 rounded-full shadow-lg transform transition active:scale-95 text-xl w-full">
+        Snap & Send to iPad
+      </button>
+      <p id="scanner-status" class="mt-6 text-sm font-bold text-gray-500 h-6"></p>
+      <canvas id="canvas" class="hidden"></canvas>
     </div>
 
-    <!-- Firebase & Logic -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    <!-- 3. Dashboard View -->
+    <div id="view-dashboard" class="hidden">
+      <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 md:p-10">
+        <div class="flex flex-col md:flex-row gap-10">
+          
+          <!-- Image Display -->
+          <div class="w-full md:w-1/3 flex flex-col items-center">
+            <h2 class="text-xs uppercase tracking-widest text-gray-400 font-extrabold mb-4">Latest Scan</h2>
+            <div class="w-full rounded-2xl overflow-hidden border-4 border-gray-100 shadow-inner bg-gray-50 aspect-[3/4] flex items-center justify-center relative">
+              <img id="dashboard-img" class="w-full h-full object-cover hidden absolute inset-0 z-10" />
+              <span id="dashboard-placeholder" class="text-gray-400 text-sm text-center px-6 font-medium">Waiting for photo from phone...</span>
+            </div>
+          </div>
 
-        // Global config from environment
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-        
-        let currentUser = null;
-        let lastProcessedTimestamp = 0;
-
-        // UI View Switching logic
-        window.switchView = function(view) {
-            const btnScanner = document.getElementById('btn-scanner');
-            const btnDashboard = document.getElementById('btn-dashboard');
-            const viewScanner = document.getElementById('view-scanner');
-            const viewDashboard = document.getElementById('view-dashboard');
-
-            if (view === 'scanner') {
-                viewScanner.classList.remove('hidden');
-                viewDashboard.classList.add('hidden');
-                btnScanner.className = "flex items-center px-3 py-2 rounded-md text-sm font-medium bg-purple-100 text-purple-700 transition-colors";
-                btnDashboard.className = "flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-100 transition-colors";
-            } else {
-                viewScanner.classList.add('hidden');
-                viewDashboard.classList.remove('hidden');
-                btnDashboard.className = "flex items-center px-3 py-2 rounded-md text-sm font-medium bg-blue-100 text-blue-700 transition-colors";
-                btnScanner.className = "flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-100 transition-colors";
-            }
-        };
-
-        // Authenticate immediately
-        async function initApp() {
-            try {
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-                currentUser = auth.currentUser;
-                setupListeners();
-            } catch (error) {
-                console.error("Auth Error:", error);
-                showScannerError("Database connection failed.");
-            }
-        }
-
-        // --- SCANNER LOGIC ---
-        
-        const cameraInput = document.getElementById('camera-input');
-        
-        // Resize image to keep base64 string small for quick upload
-        function resizeImage(file, maxWidth = 800) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        let width = img.width;
-                        let height = img.height;
-
-                        if (width > maxWidth) {
-                            height = Math.round((height * maxWidth) / width);
-                            width = maxWidth;
-                        }
-                        canvas.width = width;
-                        canvas.height = height;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, width, height);
-                        resolve(canvas.toDataURL('image/jpeg', 0.7));
-                    };
-                    img.onerror = reject;
-                    img.src = e.target.result;
-                };
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
-            });
-        }
-
-        function setScannerUIState(isProcessing) {
-            const icon = document.getElementById('scan-icon');
-            const text = document.getElementById('scan-text');
-            const trigger = document.getElementById('scan-trigger');
+          <!-- Ingredients Display -->
+          <div class="w-full md:w-2/3 flex flex-col">
+            <h2 class="text-xs uppercase tracking-widest text-gray-400 font-extrabold mb-4">AI Analysis</h2>
             
-            if (isProcessing) {
-                icon.className = "fa-solid fa-spinner fa-spin text-5xl text-purple-400 mb-3";
-                text.innerText = "Uploading...";
-                trigger.classList.replace('border-purple-500', 'border-purple-200');
-                cameraInput.disabled = true;
-            } else {
-                icon.className = "fa-solid fa-qrcode text-5xl text-purple-600 mb-3 group-hover:scale-110 transition-transform";
-                text.innerText = "Tap to Scan";
-                trigger.classList.replace('border-purple-200', 'border-purple-500');
-                cameraInput.disabled = false;
-            }
-        }
+            <!-- Loading State -->
+            <div id="ai-loading" class="hidden flex items-center justify-center space-x-3 text-blue-600 font-bold bg-blue-50/50 border border-blue-100 p-8 rounded-2xl h-full">
+              <svg class="animate-spin h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+              <span>Analyzing ingredients...</span>
+            </div>
+            
+            <!-- Results State -->
+            <div id="ai-results" class="prose prose-blue prose-lg max-w-none text-gray-700 bg-gray-50 rounded-2xl p-8 h-full border border-gray-100 overflow-y-auto">
+              <div class="flex items-center justify-center h-full text-gray-400 italic text-center">
+                Product details and ingredients will automatically appear here once snapped.
+              </div>
+            </div>
+          </div>
 
-        function showScannerError(msg) {
-            const errDiv = document.getElementById('scanner-error');
-            document.getElementById('scanner-error-msg').innerText = msg;
-            errDiv.classList.remove('hidden');
-            setTimeout(() => errDiv.classList.add('hidden'), 5000);
-        }
+        </div>
+      </div>
+    </div>
 
-        cameraInput.addEventListener('change', async (e) => {
-            const file = e.target.files[0];
-            if (!file || !currentUser) return;
+  </main>
 
-            setScannerUIState(true);
-            try {
-                const base64Image = await resizeImage(file);
-                
-                // Write raw image to Firestore. Dashboard will pick it up.
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'scans', 'latest');
-                await setDoc(docRef, {
-                    imageStr: base64Image,
-                    timestamp: Date.now(),
-                    status: 'uploaded' // Dashboard looks for this status to start analysis
-                });
-                
-                // Reset UI after short delay
-                setTimeout(() => {
-                    setScannerUIState(false);
-                    cameraInput.value = '';
-                }, 1000);
+  <!-- Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
 
-            } catch (err) {
-                console.error(err);
-                showScannerError("Failed to process or upload image.");
-                setScannerUIState(false);
-            }
+    // API Keys & Config
+    const GEMINI_API_KEY = "AQ.Ab8RN6JB1UJe2H3YccI9AxXvV8I_LS78sxWyYCnHPJYUAbIBlg";
+    const firebaseConfig = {
+      apiKey: "AIzaSyArgNP01gb5WXNvzICa5R443vU6flEJWeo",
+      authDomain: "scanner-c4c5d.firebaseapp.com",
+      databaseURL: "https://scanner-c4c5d-default-rtdb.firebaseio.com",
+      projectId: "scanner-c4c5d",
+      storageBucket: "scanner-c4c5d.firebasestorage.app",
+      messagingSenderId: "50752735375",
+      appId: "1:50752735375:web:50d388944d7c51880748fa",
+      measurementId: "G-0VZWNFSRSV"
+    };
+
+    // Initialize Services
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+
+    // DOM Elements
+    const topNav = document.getElementById('top-nav');
+    const currentModeLabel = document.getElementById('current-mode-label');
+    const btnSwitchMode = document.getElementById('btn-switch-mode');
+    
+    const viewLanding = document.getElementById('view-landing');
+    const btnStartScanner = document.getElementById('btn-start-scanner');
+    const btnStartDashboard = document.getElementById('btn-start-dashboard');
+
+    const viewScanner = document.getElementById('view-scanner');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const btnSnap = document.getElementById('btn-snap');
+    const statusText = document.getElementById('scanner-status');
+
+    const viewDashboard = document.getElementById('view-dashboard');
+    const dashImg = document.getElementById('dashboard-img');
+    const dashPlaceholder = document.getElementById('dashboard-placeholder');
+    const aiResults = document.getElementById('ai-results');
+    const aiLoading = document.getElementById('ai-loading');
+
+    // State Variables
+    let currentMode = 'landing';
+    let currentStream = null;
+    let latestData = null;
+    let lastProcessedTimestamp = 0;
+
+    // View Routing Logic
+    function switchView(mode) {
+      currentMode = mode;
+      
+      // Hide everything first
+      viewLanding.classList.add('hidden');
+      viewScanner.classList.add('hidden');
+      viewScanner.classList.remove('flex');
+      viewDashboard.classList.add('hidden');
+      topNav.classList.add('hidden');
+      stopCamera();
+
+      // Show requested view
+      if (mode === 'landing') {
+        viewLanding.classList.remove('hidden');
+      } 
+      else if (mode === 'scanner') {
+        topNav.classList.remove('hidden');
+        currentModeLabel.innerText = "📱 Phone Camera";
+        viewScanner.classList.remove('hidden');
+        viewScanner.classList.add('flex');
+        startCamera();
+      } 
+      else if (mode === 'dashboard') {
+        topNav.classList.remove('hidden');
+        currentModeLabel.innerText = "🖥️ iPad Display";
+        viewDashboard.classList.remove('hidden');
+        processLatestData(); // Trigger AI if data arrived while we were on landing screen
+      }
+    }
+
+    // Button Listeners
+    btnStartScanner.addEventListener('click', () => switchView('scanner'));
+    btnStartDashboard.addEventListener('click', () => switchView('dashboard'));
+    btnSwitchMode.addEventListener('click', () => switchView('landing'));
+
+    // Camera Logic
+    async function startCamera() {
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: "environment" }, 
+          audio: false 
         });
+        video.srcObject = currentStream;
+      } catch (err) {
+        statusText.innerText = "Camera access denied. Please allow camera permissions.";
+        statusText.classList.add("text-red-500");
+      }
+    }
 
+    function stopCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
+    }
 
-        // --- DASHBOARD LOGIC (Listens & Analyzes) ---
+    // Capture & Upload Photo (Phone)
+    btnSnap.addEventListener('click', async () => {
+      statusText.innerText = "Snapping photo...";
+      statusText.classList.remove("text-red-500");
+      
+      const context = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      
+      const imageDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+      statusText.innerText = "Uploading to iPad...";
+      
+      try {
+        await set(ref(db, 'scans/latest'), {
+          image: imageDataUrl,
+          timestamp: Date.now()
+        });
+        statusText.innerText = "Sent! Check your iPad display.";
+        statusText.classList.add("text-green-600");
+        setTimeout(() => {
+          statusText.innerText = "";
+          statusText.classList.remove("text-green-600");
+        }, 4000);
+      } catch (e) {
+        statusText.innerText = "Error connecting to Firebase. Check your internet.";
+        statusText.classList.add("text-red-500");
+      }
+    });
 
-        function setDashState(state) {
-            document.getElementById('dash-waiting').classList.add('hidden');
-            document.getElementById('dash-analyzing').classList.add('hidden');
-            document.getElementById('dash-results').classList.add('hidden');
+    // Receive Photo & Process AI (iPad)
+    onValue(ref(db, 'scans/latest'), (snapshot) => {
+      latestData = snapshot.val();
+      processLatestData();
+    });
 
-            if (state === 'waiting') document.getElementById('dash-waiting').classList.remove('hidden');
-            if (state === 'analyzing') document.getElementById('dash-analyzing').classList.remove('hidden');
-            if (state === 'results') document.getElementById('dash-results').classList.remove('hidden');
-        }
+    async function processLatestData() {
+      // Security checks: Only run if we are in Dashboard mode and the photo is new
+      if (currentMode !== 'dashboard' || !latestData || !latestData.image) return;
+      if (latestData.timestamp <= lastProcessedTimestamp) return;
+      
+      lastProcessedTimestamp = latestData.timestamp;
+      
+      // Update UI with Photo
+      dashImg.src = latestData.image;
+      dashImg.classList.remove('hidden');
+      dashPlaceholder.classList.add('hidden');
+      
+      // Prepare Loading UI
+      aiResults.classList.add('hidden');
+      aiLoading.classList.remove('hidden');
+      aiLoading.classList.add('flex');
 
-        async function analyzeWithGemini(base64Image, docRef, timestamp) {
-            setDashState('analyzing');
-            
-            try {
-                // Remove prefix to get raw base64 data
-                const rawBase64 = base64Image.split(',')[1];
-                const apiKey = ""; // Canvas provides this automatically if left empty
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-                
-                const payload = {
-                    contents: [{
-                        role: "user",
-                        parts: [
-                            { text: "Analyze this image of a product. Identify the product brand and name. Provide a comprehensive list of its ingredients. Format output strictly as JSON." },
-                            { inlineData: { mimeType: "image/jpeg", data: rawBase64 } }
-                        ]
-                    }],
-                    generationConfig: {
-                        responseMimeType: "application/json",
-                        responseSchema: {
-                            type: "OBJECT",
-                            properties: {
-                                productName: { type: "STRING" },
-                                summary: { type: "STRING" },
-                                ingredients: { type: "ARRAY", items: { type: "STRING" } },
-                                hasAllergensOrWarnings: { type: "BOOLEAN" }
-                            },
-                            required: ["productName", "summary", "ingredients"]
-                        }
-                    }
-                };
+      try {
+        // Send to Gemini AI
+        const base64Data = latestData.image.split(',')[1];
+        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+        
+        const prompt = "Analyze this product packaging. 1. Identify the brand and product name. 2. List the ingredients you can see or infer. Format your response strictly as HTML using <h3> for the product name and <ul>/<li> for the ingredients list. Do not use markdown blocks.";
+        
+        const imageParts = [{ inlineData: { data: base64Data, mimeType: "image/jpeg" } }];
+        const result = await model.generateContent([prompt, ...imageParts]);
+        const text = result.response.text();
+        
+        // Show Results
+        aiResults.innerHTML = text.replace(/```html|```/g, ''); 
+      } catch (error) {
+        aiResults.innerHTML = `<p class="text-red-500 font-bold">Error analyzing image.</p><p class="text-sm text-gray-500">${error.message}</p>`;
+      } finally {
+        aiLoading.classList.add('hidden');
+        aiLoading.classList.remove('flex');
+        aiResults.classList.remove('hidden');
+      }
+    }
 
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                if (!response.ok) throw new Error("AI API request failed");
-                const result = await response.json();
-                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-                const aiData = JSON.parse(jsonText);
-
-                // Update Firestore so the analysis isn't lost on refresh
-                await setDoc(docRef, {
-                    imageStr: base64Image,
-                    timestamp: timestamp,
-                    status: 'analyzed',
-                    result: aiData
-                });
-
-                displayResults(base64Image, aiData);
-
-            } catch (err) {
-                console.error("Analysis Error:", err);
-                setDashState('waiting'); // Fallback if AI fails
-                alert("Failed to analyze product. Please try scanning again.");
-            }
-        }
-
-        function displayResults(imageStr, aiData) {
-            document.getElementById('result-image').src = imageStr;
-            document.getElementById('result-name').innerText = aiData.productName || "Unknown Product";
-            document.getElementById('result-summary').innerText = aiData.summary || "No description available.";
-            
-            const warningEl = document.getElementById('result-warning');
-            if (aiData.hasAllergensOrWarnings) {
-                warningEl.classList.remove('hidden');
-            } else {
-                warningEl.classList.add('hidden');
-            }
-
-            const ingContainer = document.getElementById('result-ingredients');
-            ingContainer.innerHTML = ''; // Clear old
-            
-            const ingredients = aiData.ingredients || [];
-            document.getElementById('result-count').innerText = `${ingredients.length} items`;
-
-            if (ingredients.length > 0) {
-                ingredients.forEach(ing => {
-                    const div = document.createElement('div');
-                    div.className = "bg-white border border-gray-200 rounded-xl p-3 shadow-sm capitalize text-gray-800 font-medium truncate";
-                    div.innerText = ing;
-                    ingContainer.appendChild(div);
-                });
-            } else {
-                ingContainer.innerHTML = '<p class="text-gray-500 italic col-span-2">No ingredients identified.</p>';
-            }
-
-            setDashState('results');
-        }
-
-        function setupListeners() {
-            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'scans', 'latest');
-            
-            onSnapshot(docRef, (docSnap) => {
-                if (docSnap.exists()) {
-                    const data = docSnap.data();
-                    
-                    // If it's a freshly uploaded image, the Dashboard must analyze it
-                    if (data.status === 'uploaded' && data.timestamp > lastProcessedTimestamp) {
-                        lastProcessedTimestamp = data.timestamp;
-                        analyzeWithGemini(data.imageStr, docRef, data.timestamp);
-                    } 
-                    // If it's already analyzed (e.g. we refreshed the dashboard page), just show it
-                    else if (data.status === 'analyzed') {
-                        lastProcessedTimestamp = data.timestamp;
-                        displayResults(data.imageStr, data.result);
-                    }
-                }
-            }, (error) => {
-                console.error("Listen Error:", error);
-            });
-        }
-
-        // Boot up
-        initApp();
-    </script>
+  </script>
 </body>
 </html>
