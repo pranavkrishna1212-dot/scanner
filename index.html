@@ -240,7 +240,7 @@
 
       try {
         const base64Data = latestData.image.split(',')[1];
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+        const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
         const prompt = "Analyze this product packaging. 1. Identify the brand and product name. 2. List the ingredients you can see or infer. Format your response strictly as HTML using <h3> for the product name and <ul>/<li> for the ingredients list. Do not use markdown blocks.";
         
         const imageParts = [{ inlineData: { data: base64Data, mimeType: "image/jpeg" } }];
